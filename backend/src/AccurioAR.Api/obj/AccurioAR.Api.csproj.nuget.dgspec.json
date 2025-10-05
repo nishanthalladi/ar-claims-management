@@ -1,0 +1,249 @@
+{
+  "format": 1,
+  "restore": {
+    "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Api/AccurioAR.Api.csproj": {}
+  },
+  "projects": {
+    "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Api/AccurioAR.Api.csproj": {
+      "version": "1.0.0",
+      "restore": {
+        "projectUniqueName": "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Api/AccurioAR.Api.csproj",
+        "projectName": "AccurioAR.Api",
+        "projectPath": "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Api/AccurioAR.Api.csproj",
+        "packagesPath": "/Users/nishu/.nuget/packages/",
+        "outputPath": "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Api/obj/",
+        "projectStyle": "PackageReference",
+        "configFilePaths": [
+          "/Users/nishu/.nuget/NuGet/NuGet.Config"
+        ],
+        "originalTargetFrameworks": [
+          "net8.0"
+        ],
+        "sources": {
+          "https://api.nuget.org/v3/index.json": {}
+        },
+        "frameworks": {
+          "net8.0": {
+            "targetAlias": "net8.0",
+            "projectReferences": {
+              "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Core/AccurioAR.Core.csproj": {
+                "projectPath": "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Core/AccurioAR.Core.csproj"
+              },
+              "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/AccurioAR.Infrastructure.csproj": {
+                "projectPath": "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/AccurioAR.Infrastructure.csproj"
+              }
+            }
+          }
+        },
+        "warningProperties": {
+          "warnAsError": [
+            "NU1605"
+          ]
+        }
+      },
+      "frameworks": {
+        "net8.0": {
+          "targetAlias": "net8.0",
+          "dependencies": {
+            "Azure.Identity": {
+              "target": "Package",
+              "version": "[1.14.2, )"
+            },
+            "FluentValidation.AspNetCore": {
+              "target": "Package",
+              "version": "[11.3.0, )"
+            },
+            "Microsoft.AspNetCore.Authentication.JwtBearer": {
+              "target": "Package",
+              "version": "[8.0.11, )"
+            },
+            "Microsoft.AspNetCore.SignalR": {
+              "target": "Package",
+              "version": "[1.1.0, )"
+            },
+            "Microsoft.Data.SqlClient": {
+              "target": "Package",
+              "version": "[6.1.1, )"
+            },
+            "Microsoft.EntityFrameworkCore.Design": {
+              "include": "Runtime, Build, Native, ContentFiles, Analyzers, BuildTransitive",
+              "suppressParent": "All",
+              "target": "Package",
+              "version": "[9.0.9, )"
+            },
+            "Microsoft.EntityFrameworkCore.Sqlite": {
+              "target": "Package",
+              "version": "[9.0.9, )"
+            },
+            "Swashbuckle.AspNetCore": {
+              "target": "Package",
+              "version": "[6.6.2, )"
+            }
+          },
+          "imports": [
+            "net461",
+            "net462",
+            "net47",
+            "net471",
+            "net472",
+            "net48",
+            "net481"
+          ],
+          "assetTargetFallback": true,
+          "warn": true,
+          "frameworkReferences": {
+            "Microsoft.AspNetCore.App": {
+              "privateAssets": "none"
+            },
+            "Microsoft.NETCore.App": {
+              "privateAssets": "all"
+            }
+          },
+          "runtimeIdentifierGraphPath": "/opt/homebrew/Cellar/dotnet@8/8.0.120/libexec/sdk/8.0.120/PortableRuntimeIdentifierGraph.json"
+        }
+      }
+    },
+    "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Core/AccurioAR.Core.csproj": {
+      "version": "1.0.0",
+      "restore": {
+        "projectUniqueName": "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Core/AccurioAR.Core.csproj",
+        "projectName": "AccurioAR.Core",
+        "projectPath": "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Core/AccurioAR.Core.csproj",
+        "packagesPath": "/Users/nishu/.nuget/packages/",
+        "outputPath": "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Core/obj/",
+        "projectStyle": "PackageReference",
+        "configFilePaths": [
+          "/Users/nishu/.nuget/NuGet/NuGet.Config"
+        ],
+        "originalTargetFrameworks": [
+          "net8.0"
+        ],
+        "sources": {
+          "https://api.nuget.org/v3/index.json": {}
+        },
+        "frameworks": {
+          "net8.0": {
+            "targetAlias": "net8.0",
+            "projectReferences": {}
+          }
+        },
+        "warningProperties": {
+          "warnAsError": [
+            "NU1605"
+          ]
+        }
+      },
+      "frameworks": {
+        "net8.0": {
+          "targetAlias": "net8.0",
+          "imports": [
+            "net461",
+            "net462",
+            "net47",
+            "net471",
+            "net472",
+            "net48",
+            "net481"
+          ],
+          "assetTargetFallback": true,
+          "warn": true,
+          "frameworkReferences": {
+            "Microsoft.NETCore.App": {
+              "privateAssets": "all"
+            }
+          },
+          "runtimeIdentifierGraphPath": "/opt/homebrew/Cellar/dotnet@8/8.0.120/libexec/sdk/8.0.120/PortableRuntimeIdentifierGraph.json"
+        }
+      }
+    },
+    "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/AccurioAR.Infrastructure.csproj": {
+      "version": "1.0.0",
+      "restore": {
+        "projectUniqueName": "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/AccurioAR.Infrastructure.csproj",
+        "projectName": "AccurioAR.Infrastructure",
+        "projectPath": "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/AccurioAR.Infrastructure.csproj",
+        "packagesPath": "/Users/nishu/.nuget/packages/",
+        "outputPath": "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/obj/",
+        "projectStyle": "PackageReference",
+        "configFilePaths": [
+          "/Users/nishu/.nuget/NuGet/NuGet.Config"
+        ],
+        "originalTargetFrameworks": [
+          "net8.0"
+        ],
+        "sources": {
+          "https://api.nuget.org/v3/index.json": {}
+        },
+        "frameworks": {
+          "net8.0": {
+            "targetAlias": "net8.0",
+            "projectReferences": {
+              "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Core/AccurioAR.Core.csproj": {
+                "projectPath": "/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Core/AccurioAR.Core.csproj"
+              }
+            }
+          }
+        },
+        "warningProperties": {
+          "warnAsError": [
+            "NU1605"
+          ]
+        }
+      },
+      "frameworks": {
+        "net8.0": {
+          "targetAlias": "net8.0",
+          "dependencies": {
+            "Azure.Identity": {
+              "target": "Package",
+              "version": "[1.14.2, )"
+            },
+            "Azure.Storage.Blobs": {
+              "target": "Package",
+              "version": "[12.22.2, )"
+            },
+            "Azure.Storage.Queues": {
+              "target": "Package",
+              "version": "[12.20.1, )"
+            },
+            "CsvHelper": {
+              "target": "Package",
+              "version": "[33.0.1, )"
+            },
+            "Microsoft.Data.SqlClient": {
+              "target": "Package",
+              "version": "[6.1.1, )"
+            },
+            "Microsoft.EntityFrameworkCore.Design": {
+              "include": "Runtime, Build, Native, ContentFiles, Analyzers, BuildTransitive",
+              "suppressParent": "All",
+              "target": "Package",
+              "version": "[9.0.9, )"
+            },
+            "Microsoft.EntityFrameworkCore.Sqlite": {
+              "target": "Package",
+              "version": "[9.0.9, )"
+            }
+          },
+          "imports": [
+            "net461",
+            "net462",
+            "net47",
+            "net471",
+            "net472",
+            "net48",
+            "net481"
+          ],
+          "assetTargetFallback": true,
+          "warn": true,
+          "frameworkReferences": {
+            "Microsoft.NETCore.App": {
+              "privateAssets": "all"
+            }
+          },
+          "runtimeIdentifierGraphPath": "/opt/homebrew/Cellar/dotnet@8/8.0.120/libexec/sdk/8.0.120/PortableRuntimeIdentifierGraph.json"
+        }
+      }
+    }
+  }
+}

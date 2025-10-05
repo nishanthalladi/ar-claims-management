@@ -1,0 +1,602 @@
+openapi: 3.0.3
+info:
+  title: Accurio AR Tasks - Activity Logging API
+  description: |
+    API for logging and retrieving work activities on claim line tasks including time entries,
+    comments, and audit trails. All actions are logged for HIPAA compliance.
+  version: 1.0.0
+  contact:
+    name: Accurio API Support
+    email: api-support@accurio.com
+
+servers:
+  - url: https://{subdomain}.accurio.com/api
+    description: Production environment (tenant-specific)
+    variables:
+      subdomain:
+        default: app
+        description: Client-specific subdomain (e.g., lincare)
+  - url: https://dev.accurio.com/api
+    description: Development environment
+
+security:
+  - bearerAuth: []
+
+paths:
+  /tasks/{id}/time-entries:
+    post:
+      summary: Log time entry
+      description: |
+        Record work duration on a claim line task. Supports both timer-based (automatic)
+        and manual entry types. Duration is tracked in seconds (e.g., 86 seconds = "1m 26s").
+
+        **Entry Types**:
+        - `Timer`: Automatically captured from start/stop timer in UI
+        - `Manual`: User-entered duration with optional notes
+
+        **Validation**:
+        - Duration must be greater than 0 seconds
+        - Timer entries typically range from 1 second to several hours
+        - Manual entries require `durationSeconds` to be explicitly provided
+      operationId: createTimeEntry
+      tags:
+        - Activity Logging
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task identifier (GUID)
+          schema:
+            type: string
+            format: uuid
+            example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryRequest'
+            examples:
+              timerEntry:
+                summary: Timer-based entry
+                value:
+                  durationSeconds: 1826
+                  entryType: "Timer"
+                  notes: "Called insurance to verify eligibility"
+              manualEntry:
+                summary: Manual time entry
+                value:
+                  durationSeconds: 3600
+                  entryType: "Manual"
+                  notes: "Retroactive entry for work completed yesterday"
+      responses:
+        '201':
+          description: Time entry created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntry'
+              example:
+                id: "e5f6a7b8-c9d0-1234-ef56-7890abcdef01"
+                tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                claimLineTaskId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                userId: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                durationSeconds: 1826
+                entryType: "Timer"
+                reasonCode: null
+                notes: "Called insurance to verify eligibility"
+                createdAt: "2025-10-04T14:30:00Z"
+                updatedAt: null
+                updatedBy: null
+        '400':
+          description: Invalid time entry request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidDuration:
+                  summary: Invalid duration
+                  value:
+                    error: "InvalidDuration"
+                    message: "durationSeconds must be greater than 0"
+                    timestamp: "2025-10-04T14:30:00Z"
+                missingDuration:
+                  summary: Missing duration
+                  value:
+                    error: "MissingRequired"
+                    message: "durationSeconds is required"
+                    timestamp: "2025-10-04T14:30:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "TaskNotFound"
+                message: "Task with ID 'b2c3d4e5-f6a7-8901-bcde-f12345678901' not found"
+                timestamp: "2025-10-04T14:30:00Z"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    get:
+      summary: List time entries for task
+      description: |
+        Retrieve all time entries logged against a specific claim line task.
+        Ordered by creation timestamp (newest first).
+      operationId: listTimeEntries
+      tags:
+        - Activity Logging
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task identifier (GUID)
+          schema:
+            type: string
+            format: uuid
+            example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+        - name: userId
+          in: query
+          required: false
+          description: Filter by specific user (optional)
+          schema:
+            type: string
+            format: uuid
+            example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+      responses:
+        '200':
+          description: Time entries retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntryListResponse'
+              example:
+                items:
+                  - id: "e5f6a7b8-c9d0-1234-ef56-7890abcdef01"
+                    tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                    claimLineTaskId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                    userId: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                    durationSeconds: 1826
+                    entryType: "Timer"
+                    reasonCode: null
+                    notes: "Called insurance to verify eligibility"
+                    createdAt: "2025-10-04T14:30:00Z"
+                    updatedAt: null
+                    updatedBy: null
+                  - id: "f6a7b8c9-d0e1-2345-fa67-8901bcdef012"
+                    tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                    claimLineTaskId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                    userId: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                    durationSeconds: 600
+                    entryType: "Manual"
+                    reasonCode: "Correction"
+                    notes: "Adjusted time for previous entry"
+                    createdAt: "2025-10-04T13:15:00Z"
+                    updatedAt: "2025-10-04T13:20:00Z"
+                    updatedBy: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                totalDurationSeconds: 2426
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /tasks/{id}/comments:
+    post:
+      summary: Add comment to task
+      description: |
+        Add a text comment or note to a claim line task. Supports @mentions for internal users.
+        Comments are appended to the activity log and visible in task detail view.
+
+        **Features**:
+        - @mention support: Use @username or @userId to notify users
+        - Internal-only: Comments are not visible to external client users
+        - Rich text support: Basic markdown formatting (bold, italic, lists)
+      operationId: createComment
+      tags:
+        - Activity Logging
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task identifier (GUID)
+          schema:
+            type: string
+            format: uuid
+            example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentRequest'
+            examples:
+              simpleComment:
+                summary: Simple text comment
+                value:
+                  content: "Called payer - claim is pending review. Follow up on 10/10."
+              mentionComment:
+                summary: Comment with @mention
+                value:
+                  content: "@jane.doe Can you review this escalation? Patient called 3 times today."
+      responses:
+        '201':
+          description: Comment created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+              example:
+                id: "a7b8c9d0-e1f2-3456-ab78-9012cdef3456"
+                tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                claimLineTaskId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                userId: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                content: "Called payer - claim is pending review. Follow up on 10/10."
+                mentions: []
+                createdAt: "2025-10-04T14:30:00Z"
+        '400':
+          description: Invalid comment request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                emptyContent:
+                  summary: Empty comment content
+                  value:
+                    error: "EmptyContent"
+                    message: "Comment content cannot be empty"
+                    timestamp: "2025-10-04T14:30:00Z"
+                contentTooLong:
+                  summary: Content exceeds maximum length
+                  value:
+                    error: "ContentTooLong"
+                    message: "Comment content cannot exceed 2000 characters"
+                    timestamp: "2025-10-04T14:30:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    get:
+      summary: List comments for task
+      description: |
+        Retrieve all comments for a specific claim line task.
+        Ordered by creation timestamp (newest first).
+      operationId: listComments
+      tags:
+        - Activity Logging
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task identifier (GUID)
+          schema:
+            type: string
+            format: uuid
+            example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+      responses:
+        '200':
+          description: Comments retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentListResponse'
+              example:
+                items:
+                  - id: "a7b8c9d0-e1f2-3456-ab78-9012cdef3456"
+                    tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                    claimLineTaskId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                    userId: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                    content: "Called payer - claim is pending review. Follow up on 10/10."
+                    mentions: []
+                    createdAt: "2025-10-04T14:30:00Z"
+                  - id: "b8c9d0e1-f2a3-4567-bc89-0123def45678"
+                    tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                    claimLineTaskId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                    userId: "8a9b0c1d-2e3f-4a5b-6c7d-8e9f0a1b2c3d"
+                    content: "@jane.doe Can you review this escalation? Patient called 3 times today."
+                    mentions:
+                      - userId: "9b0c1d2e-3f4a-5b6c-7d8e-9f0a1b2c3d4e"
+                        username: "jane.doe"
+                    createdAt: "2025-10-04T13:45:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from authentication endpoint
+
+  schemas:
+    TimeEntryRequest:
+      type: object
+      required:
+        - durationSeconds
+        - entryType
+      properties:
+        durationSeconds:
+          type: integer
+          minimum: 1
+          description: Work duration in seconds (e.g., 86 = "1m 26s")
+          example: 1826
+        entryType:
+          type: string
+          enum: [Timer, Manual]
+          description: Entry type - Timer (automatic) or Manual (user-entered)
+          example: "Timer"
+        notes:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Optional notes describing the work performed
+          example: "Called insurance to verify eligibility"
+
+    TimeEntry:
+      type: object
+      required:
+        - id
+        - tenantId
+        - claimLineTaskId
+        - userId
+        - durationSeconds
+        - entryType
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique time entry identifier
+          example: "e5f6a7b8-c9d0-1234-ef56-7890abcdef01"
+        tenantId:
+          type: string
+          format: uuid
+          description: Tenant identifier
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        claimLineTaskId:
+          type: string
+          format: uuid
+          description: Associated task identifier
+          example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+        userId:
+          type: string
+          format: uuid
+          description: User who logged the time (from JWT)
+          example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+        durationSeconds:
+          type: integer
+          minimum: 1
+          description: Work duration in seconds
+          example: 1826
+        entryType:
+          type: string
+          enum: [Timer, Manual]
+          description: Entry type
+          example: "Timer"
+        reasonCode:
+          type: string
+          maxLength: 50
+          nullable: true
+          description: Required if editing existing entry (e.g., "Correction")
+          example: null
+        notes:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Optional work notes
+          example: "Called insurance to verify eligibility"
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation timestamp (ISO 8601 UTC)
+          example: "2025-10-04T14:30:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last edit timestamp (null if never edited)
+          example: null
+        updatedBy:
+          type: string
+          format: uuid
+          nullable: true
+          description: User who last edited the entry (null if never edited)
+          example: null
+
+    TimeEntryListResponse:
+      type: object
+      required:
+        - items
+        - totalDurationSeconds
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimeEntry'
+          description: Array of time entries for the task
+        totalDurationSeconds:
+          type: integer
+          minimum: 0
+          description: Sum of all time entry durations in seconds
+          example: 2426
+
+    CommentRequest:
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Comment text content (supports basic markdown and @mentions)
+          example: "Called payer - claim is pending review. Follow up on 10/10."
+
+    Comment:
+      type: object
+      required:
+        - id
+        - tenantId
+        - claimLineTaskId
+        - userId
+        - content
+        - mentions
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique comment identifier
+          example: "a7b8c9d0-e1f2-3456-ab78-9012cdef3456"
+        tenantId:
+          type: string
+          format: uuid
+          description: Tenant identifier
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        claimLineTaskId:
+          type: string
+          format: uuid
+          description: Associated task identifier
+          example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+        userId:
+          type: string
+          format: uuid
+          description: User who created the comment (from JWT)
+          example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+        content:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Comment text content
+          example: "Called payer - claim is pending review. Follow up on 10/10."
+        mentions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Mention'
+          description: Array of @mentioned users
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation timestamp (ISO 8601 UTC)
+          example: "2025-10-04T14:30:00Z"
+
+    Mention:
+      type: object
+      required:
+        - userId
+        - username
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: Mentioned user's ID
+          example: "9b0c1d2e-3f4a-5b6c-7d8e-9f0a1b2c3d4e"
+        username:
+          type: string
+          description: Mentioned user's username or display name
+          example: "jane.doe"
+
+    CommentListResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+          description: Array of comments for the task
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+        - timestamp
+      properties:
+        error:
+          type: string
+          description: Error code for programmatic handling
+          example: "InvalidDuration"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "durationSeconds must be greater than 0"
+        timestamp:
+          type: string
+          format: date-time
+          description: Error timestamp (ISO 8601 UTC)
+          example: "2025-10-04T14:30:00Z"
+        details:
+          type: object
+          nullable: true
+          description: Additional error context (optional)
+          additionalProperties: true
+
+  responses:
+    UnauthorizedError:
+      description: Missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "Unauthorized"
+            message: "Valid JWT token required"
+            timestamp: "2025-10-04T14:30:00Z"
+
+    ForbiddenError:
+      description: Insufficient permissions for this operation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "Forbidden"
+            message: "User does not have permission to modify this task"
+            timestamp: "2025-10-04T14:30:00Z"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "InternalServerError"
+            message: "An unexpected error occurred. Please contact support."
+            timestamp: "2025-10-04T14:30:00Z"

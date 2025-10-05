@@ -1,0 +1,11 @@
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Shared/bin/Debug/net8.0/AccurioAR.Shared.deps.json
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Shared/bin/Debug/net8.0/AccurioAR.Shared.dll
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Shared/bin/Debug/net8.0/AccurioAR.Shared.pdb
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Shared/obj/Debug/net8.0/AccurioAR.Shared.GeneratedMSBuildEditorConfig.editorconfig
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Shared/obj/Debug/net8.0/AccurioAR.Shared.AssemblyInfoInputs.cache
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Shared/obj/Debug/net8.0/AccurioAR.Shared.AssemblyInfo.cs
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Shared/obj/Debug/net8.0/AccurioAR.Shared.csproj.CoreCompileInputs.cache
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Shared/obj/Debug/net8.0/AccurioAR.Shared.dll
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Shared/obj/Debug/net8.0/refint/AccurioAR.Shared.dll
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Shared/obj/Debug/net8.0/AccurioAR.Shared.pdb
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Shared/obj/Debug/net8.0/ref/AccurioAR.Shared.dll

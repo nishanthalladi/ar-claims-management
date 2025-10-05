@@ -1,0 +1,804 @@
+openapi: 3.0.3
+info:
+  title: Accurio AR Tasks - Task Management API
+  description: |
+    API for managing claim line tasks including querying, filtering, updating individual tasks,
+    and performing bulk operations on multiple tasks.
+  version: 1.0.0
+  contact:
+    name: Accurio API Support
+    email: api-support@accurio.com
+
+servers:
+  - url: https://{subdomain}.accurio.com/api
+    description: Production environment (tenant-specific)
+    variables:
+      subdomain:
+        default: app
+        description: Client-specific subdomain (e.g., lincare)
+  - url: https://dev.accurio.com/api
+    description: Development environment
+
+security:
+  - bearerAuth: []
+
+paths:
+  /tasks:
+    get:
+      summary: List claim line tasks
+      description: |
+        Retrieve a paginated list of claim line tasks with support for filtering, sorting, and searching.
+        Results are automatically filtered by tenant context (from JWT) and user permissions.
+
+        **Filter Examples**:
+        - My assigned tasks: `assignedTo={currentUserId}`
+        - High priority pending: `priority=High&claimStatus=Pending`
+        - Escalated tasks: `escalated=true`
+        - Due soon: `dueDateBefore=2025-10-06T23:59:59Z`
+        - Specific client: `claimId=CLM-12345`
+      operationId: listTasks
+      tags:
+        - Task Management
+      parameters:
+        - name: page
+          in: query
+          description: Page number (1-indexed)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+            example: 1
+        - name: pageSize
+          in: query
+          description: Number of tasks per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+            example: 20
+        - name: sortBy
+          in: query
+          description: Field to sort by
+          schema:
+            type: string
+            enum: [createdAt, updatedAt, dueDate, priority, claimStatus, billedAmount, serviceDate]
+            default: createdAt
+            example: dueDate
+        - name: sortOrder
+          in: query
+          description: Sort direction
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+            example: asc
+        - name: claimStatus
+          in: query
+          description: Filter by claim status (comma-separated for multiple)
+          schema:
+            type: string
+            example: "Pending,InProgress"
+        - name: priority
+          in: query
+          description: Filter by priority (comma-separated for multiple)
+          schema:
+            type: string
+            example: "High,Urgent"
+        - name: assignedTo
+          in: query
+          description: Filter by assigned user ID
+          schema:
+            type: string
+            format: uuid
+            example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+        - name: escalated
+          in: query
+          description: Filter by escalation status
+          schema:
+            type: boolean
+            example: true
+        - name: claimId
+          in: query
+          description: Filter by claim ID (partial match)
+          schema:
+            type: string
+            example: "CLM-12345"
+        - name: patientName
+          in: query
+          description: Filter by patient name (partial match, encrypted field)
+          schema:
+            type: string
+            example: "Smith"
+        - name: serviceDateFrom
+          in: query
+          description: Filter by service date (from)
+          schema:
+            type: string
+            format: date
+            example: "2025-01-01"
+        - name: serviceDateTo
+          in: query
+          description: Filter by service date (to)
+          schema:
+            type: string
+            format: date
+            example: "2025-12-31"
+        - name: dueDateBefore
+          in: query
+          description: Filter tasks due before this timestamp
+          schema:
+            type: string
+            format: date-time
+            example: "2025-10-06T23:59:59Z"
+        - name: billedAmountMin
+          in: query
+          description: Filter by minimum billed amount
+          schema:
+            type: number
+            format: decimal
+            minimum: 0
+            example: 100.00
+        - name: billedAmountMax
+          in: query
+          description: Filter by maximum billed amount
+          schema:
+            type: number
+            format: decimal
+            minimum: 0
+            example: 10000.00
+      responses:
+        '200':
+          description: Tasks retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskListResponse'
+              example:
+                items:
+                  - id: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                    tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                    claimId: "CLM-12345"
+                    claimLineId: "LINE-001"
+                    patientName: "John Doe"
+                    patientDOB: "1980-05-15"
+                    serviceDate: "2025-09-20"
+                    billedAmount: 1250.00
+                    claimStatus: "InProgress"
+                    priority: "High"
+                    assignedTo: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                    dueDate: "2025-10-10T17:00:00Z"
+                    resolutionCategory: null
+                    escalated: false
+                    escalationJustification: null
+                    escalatedAt: null
+                    escalatedBy: null
+                    createdAt: "2025-10-01T10:00:00Z"
+                    createdBy: "9a0b1c2d-3e4f-5a6b-7c8d-9e0f1a2b3c4d"
+                    updatedAt: "2025-10-04T14:25:00Z"
+                    updatedBy: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                    agingDays: 3
+                    totalTimeSpentSeconds: 3600
+                    isDueSoon: true
+                pagination:
+                  page: 1
+                  pageSize: 20
+                  totalItems: 1523
+                  totalPages: 77
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "InvalidParameter"
+                message: "pageSize must be between 1 and 100"
+                timestamp: "2025-10-04T14:30:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /tasks/{id}:
+    get:
+      summary: Get single task
+      description: |
+        Retrieve detailed information for a specific claim line task by ID.
+        Includes calculated fields like aging, total time spent, and due-soon indicator.
+      operationId: getTask
+      tags:
+        - Task Management
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task identifier (GUID)
+          schema:
+            type: string
+            format: uuid
+            example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+      responses:
+        '200':
+          description: Task retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimLineTask'
+              example:
+                id: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                claimId: "CLM-12345"
+                claimLineId: "LINE-001"
+                patientName: "John Doe"
+                patientDOB: "1980-05-15"
+                serviceDate: "2025-09-20"
+                billedAmount: 1250.00
+                claimStatus: "InProgress"
+                priority: "High"
+                assignedTo: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                dueDate: "2025-10-10T17:00:00Z"
+                resolutionCategory: null
+                escalated: false
+                escalationJustification: null
+                escalatedAt: null
+                escalatedBy: null
+                createdAt: "2025-10-01T10:00:00Z"
+                createdBy: "9a0b1c2d-3e4f-5a6b-7c8d-9e0f1a2b3c4d"
+                updatedAt: "2025-10-04T14:25:00Z"
+                updatedBy: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                agingDays: 3
+                totalTimeSpentSeconds: 3600
+                isDueSoon: true
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          description: Task not found or belongs to different tenant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "TaskNotFound"
+                message: "Task with ID 'b2c3d4e5-f6a7-8901-bcde-f12345678901' not found"
+                timestamp: "2025-10-04T14:30:00Z"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    patch:
+      summary: Update task
+      description: |
+        Partially update a claim line task. Only provided fields are updated.
+        All changes are logged in the ActivityLog for audit compliance.
+
+        **Validation Rules**:
+        - `claimStatus = Completed` requires `resolutionCategory` to be set
+        - `claimStatus = InProgress` requires `assignedTo` to be set
+        - Cannot modify `tenantId`, `claimId`, `claimLineId`, PHI fields after creation
+      operationId: updateTask
+      tags:
+        - Task Management
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task identifier (GUID)
+          schema:
+            type: string
+            format: uuid
+            example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskUpdateRequest'
+            examples:
+              assignTask:
+                summary: Assign task to specialist
+                value:
+                  assignedTo: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                  claimStatus: "InProgress"
+                  dueDate: "2025-10-10T17:00:00Z"
+              completeTask:
+                summary: Mark task as completed
+                value:
+                  claimStatus: "Completed"
+                  resolutionCategory: "Claim Resubmitted"
+              updatePriority:
+                summary: Change task priority
+                value:
+                  priority: "Urgent"
+      responses:
+        '200':
+          description: Task updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimLineTask'
+        '400':
+          description: Invalid update request or validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                completedWithoutCategory:
+                  summary: Completed without resolution category
+                  value:
+                    error: "ValidationError"
+                    message: "ResolutionCategory is required when ClaimStatus is Completed"
+                    timestamp: "2025-10-04T14:30:00Z"
+                inProgressWithoutAssignment:
+                  summary: InProgress without assignment
+                  value:
+                    error: "ValidationError"
+                    message: "AssignedTo is required when ClaimStatus is InProgress"
+                    timestamp: "2025-10-04T14:30:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Concurrent update conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "ConcurrentUpdateConflict"
+                message: "Task was modified by another user. Please refresh and try again."
+                timestamp: "2025-10-04T14:30:00Z"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /tasks/bulk-update:
+    post:
+      summary: Bulk update tasks
+      description: |
+        Update multiple tasks with the same field values in a single operation.
+        Useful for bulk status changes, reassignments, or priority updates.
+
+        **Limits**:
+        - Maximum 1000 task IDs per request
+        - All tasks must belong to the same tenant (enforced automatically)
+      operationId: bulkUpdateTasks
+      tags:
+        - Task Management
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkUpdateRequest'
+            examples:
+              bulkAssign:
+                summary: Assign multiple tasks to a specialist
+                value:
+                  taskIds:
+                    - "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                    - "c3d4e5f6-a7b8-9012-cdef-123456789012"
+                    - "d4e5f6a7-b8c9-0123-def1-234567890123"
+                  updates:
+                    assignedTo: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                    claimStatus: "InProgress"
+                    dueDate: "2025-10-10T17:00:00Z"
+              bulkPriorityChange:
+                summary: Change priority for multiple tasks
+                value:
+                  taskIds:
+                    - "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                    - "c3d4e5f6-a7b8-9012-cdef-123456789012"
+                  updates:
+                    priority: "Urgent"
+      responses:
+        '200':
+          description: Bulk update completed (may include partial failures)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkUpdateResponse'
+              example:
+                totalRequested: 3
+                successfulUpdates: 2
+                failedUpdates: 1
+                failures:
+                  - taskId: "c3d4e5f6-a7b8-9012-cdef-123456789012"
+                    error: "ValidationError"
+                    message: "Task is already Completed and cannot be reassigned"
+        '400':
+          description: Invalid bulk update request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                tooManyTasks:
+                  summary: Too many tasks
+                  value:
+                    error: "TooManyTasks"
+                    message: "Maximum 1000 tasks allowed per bulk update request"
+                    timestamp: "2025-10-04T14:30:00Z"
+                emptyTaskList:
+                  summary: Empty task list
+                  value:
+                    error: "EmptyTaskList"
+                    message: "At least one task ID must be provided"
+                    timestamp: "2025-10-04T14:30:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from authentication endpoint
+
+  schemas:
+    ClaimLineTask:
+      type: object
+      required:
+        - id
+        - tenantId
+        - claimId
+        - claimLineId
+        - patientName
+        - patientDOB
+        - serviceDate
+        - billedAmount
+        - claimStatus
+        - priority
+        - escalated
+        - createdAt
+        - createdBy
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique task identifier
+          example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+        tenantId:
+          type: string
+          format: uuid
+          description: Tenant identifier (automatically filtered by JWT context)
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        claimId:
+          type: string
+          maxLength: 50
+          description: External claim identifier from client system
+          example: "CLM-12345"
+        claimLineId:
+          type: string
+          maxLength: 50
+          description: External claim line identifier
+          example: "LINE-001"
+        patientName:
+          type: string
+          maxLength: 200
+          description: Patient name (PHI - encrypted at rest)
+          example: "John Doe"
+        patientDOB:
+          type: string
+          format: date
+          description: Patient date of birth (PHI - encrypted at rest)
+          example: "1980-05-15"
+        serviceDate:
+          type: string
+          format: date
+          description: Date of service
+          example: "2025-09-20"
+        billedAmount:
+          type: number
+          format: decimal
+          minimum: 0.01
+          description: Amount billed (must be greater than 0)
+          example: 1250.00
+        claimStatus:
+          type: string
+          enum: [Pending, InProgress, Completed, Escalated, Rejected]
+          description: Current claim status
+          example: "InProgress"
+        priority:
+          type: string
+          enum: [Low, Normal, High, Urgent]
+          description: Task priority level
+          example: "High"
+        assignedTo:
+          type: string
+          format: uuid
+          nullable: true
+          description: Assigned AR Specialist user ID (null if unassigned)
+          example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: SLA due date (calculated on assignment)
+          example: "2025-10-10T17:00:00Z"
+        resolutionCategory:
+          type: string
+          maxLength: 100
+          nullable: true
+          description: Configurable resolution category (required when status is Completed)
+          example: "Claim Resubmitted"
+        escalated:
+          type: boolean
+          description: Escalation flag
+          example: false
+        escalationJustification:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: Required when escalated is true
+          example: "Unable to verify insurance eligibility - requires manager approval"
+        escalatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Escalation timestamp
+          example: "2025-10-03T15:30:00Z"
+        escalatedBy:
+          type: string
+          format: uuid
+          nullable: true
+          description: User ID who escalated the task
+          example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation timestamp (file ingestion)
+          example: "2025-10-01T10:00:00Z"
+        createdBy:
+          type: string
+          format: uuid
+          description: User ID who created the task (uploader)
+          example: "9a0b1c2d-3e4f-5a6b-7c8d-9e0f1a2b3c4d"
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last modification timestamp
+          example: "2025-10-04T14:25:00Z"
+        updatedBy:
+          type: string
+          format: uuid
+          nullable: true
+          description: User ID who last modified the task
+          example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+        agingDays:
+          type: integer
+          readOnly: true
+          description: Calculated field - days since creation
+          example: 3
+        totalTimeSpentSeconds:
+          type: integer
+          readOnly: true
+          description: Calculated field - sum of all time entries in seconds
+          example: 3600
+        isDueSoon:
+          type: boolean
+          readOnly: true
+          description: Calculated field - true if due within 2 days
+          example: true
+
+    TaskUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        claimStatus:
+          type: string
+          enum: [Pending, InProgress, Completed, Escalated, Rejected]
+          description: Update claim status
+          example: "InProgress"
+        priority:
+          type: string
+          enum: [Low, Normal, High, Urgent]
+          description: Update priority level
+          example: "High"
+        assignedTo:
+          type: string
+          format: uuid
+          nullable: true
+          description: Reassign to different specialist (null to unassign)
+          example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Update SLA due date
+          example: "2025-10-10T17:00:00Z"
+        resolutionCategory:
+          type: string
+          maxLength: 100
+          nullable: true
+          description: Set resolution category (required for Completed status)
+          example: "Claim Resubmitted"
+
+    BulkUpdateRequest:
+      type: object
+      required:
+        - taskIds
+        - updates
+      properties:
+        taskIds:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+          description: Array of task IDs to update (max 1000)
+          example:
+            - "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+            - "c3d4e5f6-a7b8-9012-cdef-123456789012"
+        updates:
+          $ref: '#/components/schemas/TaskUpdateRequest'
+
+    BulkUpdateResponse:
+      type: object
+      required:
+        - totalRequested
+        - successfulUpdates
+        - failedUpdates
+      properties:
+        totalRequested:
+          type: integer
+          minimum: 0
+          description: Total number of tasks in the request
+          example: 3
+        successfulUpdates:
+          type: integer
+          minimum: 0
+          description: Number of successfully updated tasks
+          example: 2
+        failedUpdates:
+          type: integer
+          minimum: 0
+          description: Number of failed updates
+          example: 1
+        failures:
+          type: array
+          description: Details of failed updates (present if failedUpdates > 0)
+          items:
+            $ref: '#/components/schemas/BulkUpdateFailure'
+          example:
+            - taskId: "c3d4e5f6-a7b8-9012-cdef-123456789012"
+              error: "ValidationError"
+              message: "Task is already Completed and cannot be reassigned"
+
+    BulkUpdateFailure:
+      type: object
+      required:
+        - taskId
+        - error
+        - message
+      properties:
+        taskId:
+          type: string
+          format: uuid
+          description: Task ID that failed to update
+          example: "c3d4e5f6-a7b8-9012-cdef-123456789012"
+        error:
+          type: string
+          description: Error code
+          example: "ValidationError"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "Task is already Completed and cannot be reassigned"
+
+    TaskListResponse:
+      type: object
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClaimLineTask'
+        pagination:
+          $ref: '#/components/schemas/PaginationMetadata'
+
+    PaginationMetadata:
+      type: object
+      required:
+        - page
+        - pageSize
+        - totalItems
+        - totalPages
+      properties:
+        page:
+          type: integer
+          minimum: 1
+          description: Current page number
+          example: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          description: Items per page
+          example: 20
+        totalItems:
+          type: integer
+          minimum: 0
+          description: Total number of items across all pages
+          example: 1523
+        totalPages:
+          type: integer
+          minimum: 0
+          description: Total number of pages
+          example: 77
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+        - timestamp
+      properties:
+        error:
+          type: string
+          description: Error code for programmatic handling
+          example: "ValidationError"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "ResolutionCategory is required when ClaimStatus is Completed"
+        timestamp:
+          type: string
+          format: date-time
+          description: Error timestamp (ISO 8601 UTC)
+          example: "2025-10-04T14:30:00Z"
+        details:
+          type: object
+          nullable: true
+          description: Additional error context (optional)
+          additionalProperties: true
+
+  responses:
+    UnauthorizedError:
+      description: Missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "Unauthorized"
+            message: "Valid JWT token required"
+            timestamp: "2025-10-04T14:30:00Z"
+
+    ForbiddenError:
+      description: Insufficient permissions for this operation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "Forbidden"
+            message: "User does not have permission to modify this task"
+            timestamp: "2025-10-04T14:30:00Z"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "InternalServerError"
+            message: "An unexpected error occurred. Please contact support."
+            timestamp: "2025-10-04T14:30:00Z"

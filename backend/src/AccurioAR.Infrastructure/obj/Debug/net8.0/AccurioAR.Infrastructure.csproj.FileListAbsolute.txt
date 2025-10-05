@@ -1,0 +1,17 @@
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/bin/Debug/net8.0/AccurioAR.Infrastructure.deps.json
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/bin/Debug/net8.0/AccurioAR.Infrastructure.runtimeconfig.json
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/bin/Debug/net8.0/AccurioAR.Infrastructure.dll
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/bin/Debug/net8.0/AccurioAR.Infrastructure.pdb
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/bin/Debug/net8.0/AccurioAR.Core.dll
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/bin/Debug/net8.0/AccurioAR.Core.pdb
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/obj/Debug/net8.0/AccurioAR.Infrastructure.csproj.AssemblyReference.cache
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/obj/Debug/net8.0/AccurioAR.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/obj/Debug/net8.0/AccurioAR.Infrastructure.AssemblyInfoInputs.cache
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/obj/Debug/net8.0/AccurioAR.Infrastructure.AssemblyInfo.cs
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/obj/Debug/net8.0/AccurioAR.Infrastructure.csproj.CoreCompileInputs.cache
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/obj/Debug/net8.0/AccurioAR.Infrastructure.csproj.CopyComplete
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/obj/Debug/net8.0/AccurioAR.Infrastructure.dll
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/obj/Debug/net8.0/refint/AccurioAR.Infrastructure.dll
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/obj/Debug/net8.0/AccurioAR.Infrastructure.pdb
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/obj/Debug/net8.0/AccurioAR.Infrastructure.genruntimeconfig.cache
+/Users/nishu/Local/code/tally/ar-task-management/backend/src/AccurioAR.Infrastructure/obj/Debug/net8.0/ref/AccurioAR.Infrastructure.dll

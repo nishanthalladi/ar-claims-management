@@ -1,0 +1,453 @@
+openapi: 3.0.3
+info:
+  title: Accurio AR Tasks - Escalations API
+  description: |
+    API for escalating claim line tasks to managers and de-escalating resolved issues.
+    Supports one-click escalation with required justification and maintains task assignment.
+  version: 1.0.0
+  contact:
+    name: Accurio API Support
+    email: api-support@accurio.com
+
+servers:
+  - url: https://{subdomain}.accurio.com/api
+    description: Production environment (tenant-specific)
+    variables:
+      subdomain:
+        default: app
+        description: Client-specific subdomain (e.g., lincare)
+  - url: https://dev.accurio.com/api
+    description: Development environment
+
+security:
+  - bearerAuth: []
+
+paths:
+  /tasks/{id}/escalate:
+    post:
+      summary: Escalate task to manager
+      description: |
+        Mark a claim line task as escalated and route it to a manager for review.
+        Escalation preserves the original assignment - both specialist and manager can view/work on the task.
+
+        **Behavior**:
+        - Sets `escalated` flag to `true`
+        - Captures escalation timestamp and user ID
+        - Requires justification explaining the escalation reason
+        - Automatically notifies assigned managers
+        - Task remains assigned to the AR Specialist (shared access)
+        - Logs escalation in activity trail for audit compliance
+
+        **Validation**:
+        - Justification is required and must be 10-1000 characters
+        - Task cannot already be escalated (use de-escalate first)
+        - User must have permission to escalate (typically AR Specialist or Manager roles)
+      operationId: escalateTask
+      tags:
+        - Escalations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task identifier (GUID)
+          schema:
+            type: string
+            format: uuid
+            example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EscalateRequest'
+            examples:
+              insuranceVerification:
+                summary: Insurance verification issue
+                value:
+                  justification: "Unable to verify insurance eligibility after 3 contact attempts with payer. Patient has active policy per their records but system shows inactive. Requires manager approval to proceed with resubmission."
+              paymentDispute:
+                summary: Payment dispute
+                value:
+                  justification: "Payer denied claim citing timely filing, but our records show initial submission within 90-day window. Need manager review of submission logs and authorization to file appeal."
+              patientEscalation:
+                summary: Patient escalation
+                value:
+                  justification: "Patient called 5 times in past 2 days requesting immediate resolution. Claim is pending external review. Manager intervention needed to manage patient expectations and provide direct communication."
+      responses:
+        '200':
+          description: Task escalated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscalationResponse'
+              example:
+                taskId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                escalated: true
+                escalationJustification: "Unable to verify insurance eligibility after 3 contact attempts with payer. Patient has active policy per their records but system shows inactive. Requires manager approval to proceed with resubmission."
+                escalatedAt: "2025-10-04T14:30:00Z"
+                escalatedBy: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                assignedTo: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                message: "Task escalated successfully. Manager has been notified."
+        '400':
+          description: Invalid escalation request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                alreadyEscalated:
+                  summary: Task already escalated
+                  value:
+                    error: "AlreadyEscalated"
+                    message: "Task is already escalated. Use de-escalate endpoint to remove escalation first."
+                    timestamp: "2025-10-04T14:30:00Z"
+                missingJustification:
+                  summary: Missing justification
+                  value:
+                    error: "MissingJustification"
+                    message: "Escalation justification is required"
+                    timestamp: "2025-10-04T14:30:00Z"
+                justificationTooShort:
+                  summary: Justification too short
+                  value:
+                    error: "JustificationTooShort"
+                    message: "Justification must be at least 10 characters"
+                    timestamp: "2025-10-04T14:30:00Z"
+                justificationTooLong:
+                  summary: Justification too long
+                  value:
+                    error: "JustificationTooLong"
+                    message: "Justification cannot exceed 1000 characters"
+                    timestamp: "2025-10-04T14:30:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "TaskNotFound"
+                message: "Task with ID 'b2c3d4e5-f6a7-8901-bcde-f12345678901' not found"
+                timestamp: "2025-10-04T14:30:00Z"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      summary: De-escalate task (remove escalation)
+      description: |
+        Remove escalation flag from a claim line task after manager review and resolution.
+        This is an easy toggle to de-escalate tasks that have been resolved.
+
+        **Behavior**:
+        - Sets `escalated` flag to `false`
+        - Clears escalation metadata (justification, timestamp, escalatedBy)
+        - Task remains assigned to original AR Specialist
+        - Logs de-escalation in activity trail
+        - Optional resolution notes can be provided to document the outcome
+
+        **Use Cases**:
+        - Manager has reviewed and provided guidance
+        - Issue was resolved externally (e.g., payer responded)
+        - Escalation was created in error
+
+        **Validation**:
+        - Task must currently be escalated
+        - User must have permission to de-escalate (typically Manager role)
+      operationId: deEscalateTask
+      tags:
+        - Escalations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task identifier (GUID)
+          schema:
+            type: string
+            format: uuid
+            example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeEscalateRequest'
+            examples:
+              withResolutionNotes:
+                summary: De-escalate with resolution notes
+                value:
+                  resolutionNotes: "Contacted payer via manager escalation line. Confirmed eligibility active. Cleared for resubmission."
+              withoutNotes:
+                summary: De-escalate without notes
+                value:
+                  resolutionNotes: null
+      responses:
+        '200':
+          description: Task de-escalated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeEscalationResponse'
+              example:
+                taskId: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+                escalated: false
+                escalationJustification: null
+                escalatedAt: null
+                escalatedBy: null
+                assignedTo: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                resolutionNotes: "Contacted payer via manager escalation line. Confirmed eligibility active. Cleared for resubmission."
+                deEscalatedAt: "2025-10-04T15:45:00Z"
+                deEscalatedBy: "8a9b0c1d-2e3f-4a5b-6c7d-8e9f0a1b2c3d"
+                message: "Task de-escalated successfully. AR Specialist has been notified."
+        '400':
+          description: Invalid de-escalation request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                notEscalated:
+                  summary: Task not escalated
+                  value:
+                    error: "NotEscalated"
+                    message: "Task is not currently escalated"
+                    timestamp: "2025-10-04T14:30:00Z"
+                resolutionNotesTooLong:
+                  summary: Resolution notes too long
+                  value:
+                    error: "ResolutionNotesTooLong"
+                    message: "Resolution notes cannot exceed 1000 characters"
+                    timestamp: "2025-10-04T14:30:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "TaskNotFound"
+                message: "Task with ID 'b2c3d4e5-f6a7-8901-bcde-f12345678901' not found"
+                timestamp: "2025-10-04T14:30:00Z"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from authentication endpoint
+
+  schemas:
+    EscalateRequest:
+      type: object
+      required:
+        - justification
+      properties:
+        justification:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: |
+            Required explanation for escalation. Must clearly describe the issue requiring manager attention.
+            Should include relevant context like contact attempts, payer responses, patient communications, etc.
+          example: "Unable to verify insurance eligibility after 3 contact attempts with payer. Patient has active policy per their records but system shows inactive. Requires manager approval to proceed with resubmission."
+
+    EscalationResponse:
+      type: object
+      required:
+        - taskId
+        - escalated
+        - escalationJustification
+        - escalatedAt
+        - escalatedBy
+        - assignedTo
+        - message
+      properties:
+        taskId:
+          type: string
+          format: uuid
+          description: Task identifier
+          example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+        escalated:
+          type: boolean
+          description: Escalation flag (always true after escalation)
+          example: true
+        escalationJustification:
+          type: string
+          description: Escalation justification provided in request
+          example: "Unable to verify insurance eligibility after 3 contact attempts with payer. Patient has active policy per their records but system shows inactive. Requires manager approval to proceed with resubmission."
+        escalatedAt:
+          type: string
+          format: date-time
+          description: Escalation timestamp (ISO 8601 UTC)
+          example: "2025-10-04T14:30:00Z"
+        escalatedBy:
+          type: string
+          format: uuid
+          description: User ID who escalated the task (from JWT)
+          example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+        assignedTo:
+          type: string
+          format: uuid
+          nullable: true
+          description: Original assigned specialist (remains unchanged)
+          example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+        message:
+          type: string
+          description: Confirmation message
+          example: "Task escalated successfully. Manager has been notified."
+
+    DeEscalateRequest:
+      type: object
+      properties:
+        resolutionNotes:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: |
+            Optional notes documenting how the escalation was resolved.
+            Recommended to provide context for audit trail and future reference.
+          example: "Contacted payer via manager escalation line. Confirmed eligibility active. Cleared for resubmission."
+
+    DeEscalationResponse:
+      type: object
+      required:
+        - taskId
+        - escalated
+        - escalationJustification
+        - escalatedAt
+        - escalatedBy
+        - assignedTo
+        - deEscalatedAt
+        - deEscalatedBy
+        - message
+      properties:
+        taskId:
+          type: string
+          format: uuid
+          description: Task identifier
+          example: "b2c3d4e5-f6a7-8901-bcde-f12345678901"
+        escalated:
+          type: boolean
+          description: Escalation flag (always false after de-escalation)
+          example: false
+        escalationJustification:
+          type: string
+          nullable: true
+          description: Cleared escalation justification (set to null)
+          example: null
+        escalatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Cleared escalation timestamp (set to null)
+          example: null
+        escalatedBy:
+          type: string
+          format: uuid
+          nullable: true
+          description: Cleared escalatedBy user ID (set to null)
+          example: null
+        assignedTo:
+          type: string
+          format: uuid
+          nullable: true
+          description: Original assigned specialist (remains unchanged)
+          example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+        resolutionNotes:
+          type: string
+          nullable: true
+          description: Manager's resolution notes (if provided)
+          example: "Contacted payer via manager escalation line. Confirmed eligibility active. Cleared for resubmission."
+        deEscalatedAt:
+          type: string
+          format: date-time
+          description: De-escalation timestamp (ISO 8601 UTC)
+          example: "2025-10-04T15:45:00Z"
+        deEscalatedBy:
+          type: string
+          format: uuid
+          description: User ID who de-escalated the task (from JWT, typically Manager)
+          example: "8a9b0c1d-2e3f-4a5b-6c7d-8e9f0a1b2c3d"
+        message:
+          type: string
+          description: Confirmation message
+          example: "Task de-escalated successfully. AR Specialist has been notified."
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+        - timestamp
+      properties:
+        error:
+          type: string
+          description: Error code for programmatic handling
+          example: "AlreadyEscalated"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "Task is already escalated. Use de-escalate endpoint to remove escalation first."
+        timestamp:
+          type: string
+          format: date-time
+          description: Error timestamp (ISO 8601 UTC)
+          example: "2025-10-04T14:30:00Z"
+        details:
+          type: object
+          nullable: true
+          description: Additional error context (optional)
+          additionalProperties: true
+
+  responses:
+    UnauthorizedError:
+      description: Missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "Unauthorized"
+            message: "Valid JWT token required"
+            timestamp: "2025-10-04T14:30:00Z"
+
+    ForbiddenError:
+      description: Insufficient permissions for this operation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            escalatePermission:
+              summary: Cannot escalate task
+              value:
+                error: "Forbidden"
+                message: "User role 'ClientUser' cannot escalate tasks"
+                timestamp: "2025-10-04T14:30:00Z"
+            deEscalatePermission:
+              summary: Cannot de-escalate task
+              value:
+                error: "Forbidden"
+                message: "Only Managers can de-escalate tasks"
+                timestamp: "2025-10-04T14:30:00Z"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "InternalServerError"
+            message: "An unexpected error occurred. Please contact support."
+            timestamp: "2025-10-04T14:30:00Z"

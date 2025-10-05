@@ -1,0 +1,448 @@
+openapi: 3.0.3
+info:
+  title: Accurio AR Tasks - File Ingestion API
+  description: |
+    API for uploading CSV/Excel files containing claim line tasks and monitoring their processing status.
+    Supports bulk ingestion of claim data with validation and error reporting.
+  version: 1.0.0
+  contact:
+    name: Accurio API Support
+    email: api-support@accurio.com
+
+servers:
+  - url: https://{subdomain}.accurio.com/api
+    description: Production environment (tenant-specific)
+    variables:
+      subdomain:
+        default: app
+        description: Client-specific subdomain (e.g., lincare)
+  - url: https://dev.accurio.com/api
+    description: Development environment
+
+security:
+  - bearerAuth: []
+
+paths:
+  /uploads:
+    post:
+      summary: Upload claim line file
+      description: |
+        Upload a CSV or Excel file containing claim line tasks for batch ingestion.
+        File is validated and processed asynchronously. Returns upload ID for status polling.
+
+        **File Requirements**:
+        - Supported formats: CSV (.csv), Excel (.xlsx, .xls)
+        - Max file size: 100MB
+        - Required columns: ClaimId, ClaimLineId, PatientName, PatientDOB, ServiceDate, BilledAmount
+        - PHI data is encrypted at rest immediately upon upload
+      operationId: uploadFile
+      tags:
+        - File Ingestion
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: CSV or Excel file containing claim line tasks
+                  example: claims_batch_2025_10_04.csv
+      responses:
+        '201':
+          description: File uploaded successfully and queued for processing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileUploadResponse'
+              example:
+                id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                fileName: "claims_batch_2025_10_04.csv"
+                fileSizeBytes: 5242880
+                uploadedBy: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                uploadedAt: "2025-10-04T14:30:00Z"
+                status: "Pending"
+                blobUri: "https://accuriostorage.blob.core.windows.net/uploads/a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        '400':
+          description: Invalid file format, size exceeds limit, or missing required fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidFormat:
+                  summary: Invalid file format
+                  value:
+                    error: "InvalidFileFormat"
+                    message: "File must be CSV (.csv) or Excel (.xlsx, .xls)"
+                    timestamp: "2025-10-04T14:30:00Z"
+                fileSizeExceeded:
+                  summary: File size exceeded
+                  value:
+                    error: "FileSizeExceeded"
+                    message: "File size (105MB) exceeds maximum allowed size of 100MB"
+                    timestamp: "2025-10-04T14:30:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '413':
+          description: Request entity too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /uploads/{id}/status:
+    get:
+      summary: Get upload processing status
+      description: |
+        Retrieve the current processing status of an uploaded file, including validation results,
+        record counts, and error details if processing failed.
+      operationId: getUploadStatus
+      tags:
+        - File Ingestion
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique upload identifier (GUID)
+          schema:
+            type: string
+            format: uuid
+            example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+      responses:
+        '200':
+          description: Upload status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileUploadStatus'
+              examples:
+                pending:
+                  summary: Upload pending processing
+                  value:
+                    id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                    tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                    fileName: "claims_batch_2025_10_04.csv"
+                    fileSizeBytes: 5242880
+                    uploadedBy: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                    uploadedAt: "2025-10-04T14:30:00Z"
+                    status: "Pending"
+                    blobUri: "https://accuriostorage.blob.core.windows.net/uploads/a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                processing:
+                  summary: Upload currently processing
+                  value:
+                    id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                    tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                    fileName: "claims_batch_2025_10_04.csv"
+                    fileSizeBytes: 5242880
+                    uploadedBy: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                    uploadedAt: "2025-10-04T14:30:00Z"
+                    status: "Processing"
+                    totalRecords: 50000
+                    successfulRecords: 25000
+                    failedRecords: 0
+                    blobUri: "https://accuriostorage.blob.core.windows.net/uploads/a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                completed:
+                  summary: Upload completed successfully
+                  value:
+                    id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                    tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                    fileName: "claims_batch_2025_10_04.csv"
+                    fileSizeBytes: 5242880
+                    uploadedBy: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                    uploadedAt: "2025-10-04T14:30:00Z"
+                    status: "Completed"
+                    totalRecords: 50000
+                    successfulRecords: 49850
+                    failedRecords: 150
+                    errorDetails:
+                      - lineNumber: 125
+                        field: "BilledAmount"
+                        message: "Invalid decimal format: 'N/A'"
+                      - lineNumber: 1043
+                        field: "PatientDOB"
+                        message: "Date must be in format YYYY-MM-DD"
+                      - lineNumber: 2567
+                        field: "ServiceDate"
+                        message: "ServiceDate cannot be in the future"
+                    processedAt: "2025-10-04T14:35:22Z"
+                    blobUri: "https://accuriostorage.blob.core.windows.net/uploads/a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                failed:
+                  summary: Upload failed validation
+                  value:
+                    id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                    tenantId: "550e8400-e29b-41d4-a716-446655440000"
+                    fileName: "claims_batch_invalid.csv"
+                    fileSizeBytes: 1024
+                    uploadedBy: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+                    uploadedAt: "2025-10-04T14:30:00Z"
+                    status: "Failed"
+                    totalRecords: 0
+                    successfulRecords: 0
+                    failedRecords: 0
+                    errorDetails:
+                      - lineNumber: 1
+                        field: "Header"
+                        message: "Missing required column: ClaimId"
+                      - lineNumber: 1
+                        field: "Header"
+                        message: "Missing required column: PatientName"
+                    processedAt: "2025-10-04T14:30:05Z"
+                    blobUri: "https://accuriostorage.blob.core.windows.net/uploads/a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          description: Upload not found or belongs to different tenant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: "UploadNotFound"
+                message: "Upload with ID 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' not found"
+                timestamp: "2025-10-04T14:30:00Z"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from authentication endpoint
+
+  schemas:
+    FileUploadResponse:
+      type: object
+      required:
+        - id
+        - tenantId
+        - fileName
+        - fileSizeBytes
+        - uploadedBy
+        - uploadedAt
+        - status
+        - blobUri
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique upload identifier
+          example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        tenantId:
+          type: string
+          format: uuid
+          description: Tenant identifier (automatically set from JWT context)
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        fileName:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Original filename
+          example: "claims_batch_2025_10_04.csv"
+        fileSizeBytes:
+          type: integer
+          format: int64
+          minimum: 1
+          description: File size in bytes
+          example: 5242880
+        uploadedBy:
+          type: string
+          format: uuid
+          description: User ID who uploaded the file (from JWT)
+          example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+        uploadedAt:
+          type: string
+          format: date-time
+          description: Upload timestamp (ISO 8601 UTC)
+          example: "2025-10-04T14:30:00Z"
+        status:
+          type: string
+          enum: [Pending, Processing, Completed, Failed]
+          description: Current processing status
+          example: "Pending"
+        blobUri:
+          type: string
+          format: uri
+          maxLength: 1000
+          description: Azure Blob Storage URI (internal reference)
+          example: "https://accuriostorage.blob.core.windows.net/uploads/a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+
+    FileUploadStatus:
+      type: object
+      required:
+        - id
+        - tenantId
+        - fileName
+        - fileSizeBytes
+        - uploadedBy
+        - uploadedAt
+        - status
+        - blobUri
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique upload identifier
+          example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        tenantId:
+          type: string
+          format: uuid
+          description: Tenant identifier
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        fileName:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Original filename
+          example: "claims_batch_2025_10_04.csv"
+        fileSizeBytes:
+          type: integer
+          format: int64
+          minimum: 1
+          description: File size in bytes
+          example: 5242880
+        uploadedBy:
+          type: string
+          format: uuid
+          description: User ID who uploaded the file
+          example: "7f8e9d0c-1a2b-3c4d-5e6f-7890abcdef12"
+        uploadedAt:
+          type: string
+          format: date-time
+          description: Upload timestamp (ISO 8601 UTC)
+          example: "2025-10-04T14:30:00Z"
+        status:
+          type: string
+          enum: [Pending, Processing, Completed, Failed]
+          description: Current processing status
+          example: "Completed"
+        totalRecords:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Total claim lines in file (null until processing starts)
+          example: 50000
+        successfulRecords:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Successfully imported claim lines
+          example: 49850
+        failedRecords:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Failed claim lines
+          example: 150
+        errorDetails:
+          type: array
+          nullable: true
+          description: Array of validation errors (present if failedRecords > 0 or status is Failed)
+          items:
+            $ref: '#/components/schemas/ValidationError'
+        processedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Processing completion timestamp (ISO 8601 UTC)
+          example: "2025-10-04T14:35:22Z"
+        blobUri:
+          type: string
+          format: uri
+          maxLength: 1000
+          description: Azure Blob Storage URI
+          example: "https://accuriostorage.blob.core.windows.net/uploads/a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+
+    ValidationError:
+      type: object
+      required:
+        - lineNumber
+        - field
+        - message
+      properties:
+        lineNumber:
+          type: integer
+          minimum: 1
+          description: Line number in the source file (1-indexed)
+          example: 125
+        field:
+          type: string
+          description: Field name that failed validation
+          example: "BilledAmount"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "Invalid decimal format: 'N/A'"
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+        - timestamp
+      properties:
+        error:
+          type: string
+          description: Error code for programmatic handling
+          example: "InvalidFileFormat"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "File must be CSV (.csv) or Excel (.xlsx, .xls)"
+        timestamp:
+          type: string
+          format: date-time
+          description: Error timestamp (ISO 8601 UTC)
+          example: "2025-10-04T14:30:00Z"
+        details:
+          type: object
+          nullable: true
+          description: Additional error context (optional)
+          additionalProperties: true
+
+  responses:
+    UnauthorizedError:
+      description: Missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "Unauthorized"
+            message: "Valid JWT token required"
+            timestamp: "2025-10-04T14:30:00Z"
+
+    ForbiddenError:
+      description: Insufficient permissions for this operation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "Forbidden"
+            message: "User role 'ClientUser' cannot upload files"
+            timestamp: "2025-10-04T14:30:00Z"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "InternalServerError"
+            message: "An unexpected error occurred. Please contact support."
+            timestamp: "2025-10-04T14:30:00Z"
